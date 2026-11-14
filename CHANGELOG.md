@@ -10,6 +10,9 @@ under that name.
 
 ## [Unreleased]
 
+### Fixed
+- **A lone surrogate no longer leaves content unjudged.** A `str` can hold half of a surrogate pair (JSON's `"\ud83d"` decodes to one, and so does text cut in the middle of an escaped emoji). The fast tokenizer takes UTF-8, which cannot encode it, and answered the whole string with a `TypeError`, so Layer 2 never scanned the text and `defend()` raised instead of returning a verdict. On the LLM proxy one such character in a conversation's history did this to every later request, since each carries the history. Layer 2's tokenizer calls now replace each lone surrogate with U+FFFD, one for one, so counts, `head` and `token_starts` still describe the caller's text. Layer 1's size count raised `UnicodeEncodeError` on the same text; it now encodes with `surrogatepass`, as the other size counts do.
+
 ## [6.32.0] - 2026-11-26
 
 ### Security
