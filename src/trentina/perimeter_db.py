@@ -591,6 +591,26 @@ def list_pending_pins(backend_id: str) -> list[sqlite3.Row]:
     return rows
 
 
+def list_pins(backend_id: str) -> list[sqlite3.Row]:
+    """Every definition recorded for a backend, in any state, by tool then age.
+
+    The read behind ``tool_pins history``: what was approved, what is held and
+    what was rejected, with when each definition was first and last seen. The
+    definition body is left out; a caller that wants to diff a held one reads
+    ``tool_pins list``.
+    """
+    rows: list[sqlite3.Row] = (
+        _read_db()
+        .execute(
+            "SELECT tool, definition_hash, state, first_seen, last_seen FROM tool_pins "
+            "WHERE backend_id = ? ORDER BY tool, first_seen, definition_hash",
+            (backend_id,),
+        )
+        .fetchall()
+    )
+    return rows
+
+
 def count_pending_pins(backend_ids: Collection[str]) -> int:
     """How many tools are held pending approval, across the backends that EXIST.
 

@@ -442,6 +442,26 @@ def pending(url: str) -> list[dict[str, Any]]:
     return out
 
 
+def history(url: str) -> list[dict[str, Any]]:
+    """Every definition recorded under ``url``, whatever its state.
+
+    One entry per (tool, definition): ``state`` is ``approved``, ``pending`` or
+    ``rejected``, and ``first_seen`` and ``last_seen`` are when the gateway
+    first recorded that definition and last touched its row (a decision moves
+    ``last_seen``). Read-only; it never changes what is served.
+    """
+    return [
+        {
+            "tool": row["tool"],
+            "hash": row["definition_hash"],
+            "state": row["state"],
+            "first_seen": row["first_seen"],
+            "last_seen": row["last_seen"],
+        }
+        for row in perimeter_db.list_pins(backend_id(url))
+    ]
+
+
 def pending_digest(rows: Iterable[Mapping[str, Any]]) -> str:
     """Name a pending SET by its contents, so a batch approval can be bound to it.
 

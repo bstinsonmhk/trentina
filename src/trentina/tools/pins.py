@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 async def manage_tool_pins(
     action: str,
-    backend: str,
+    backend: str | None = None,
     tool: str | None = None,
     hash: str | None = None,
     set_digest: str | None = None,
@@ -31,8 +31,11 @@ async def manage_tool_pins(
     """List, approve or reject the tool definitions held under a backend name.
 
     Args:
-        action: ``list``, ``approve``, ``reject`` or ``approve_all``.
-        backend: Backend name, wherever it is configured.
+        action: ``list``, ``history``, ``approve``, ``reject`` or
+            ``approve_all``.
+        backend: Backend name, wherever it is configured. ``list`` and
+            ``history`` take none to mean every remote backend; the three that
+            decide always need one.
         tool: The held tool, for ``approve`` and ``reject``. A rejected
             definition stays withheld and is not reported again.
         hash: Which held DEFINITION of that tool, from ``list``. Needed only
@@ -48,12 +51,27 @@ async def manage_tool_pins(
         logger.warning("tool_pins refused: %s", exc_kind(exc))
         return {"error": str(exc)}
 
+    if backend is None:
+        if action in READ_ACTIONS:
+            return _across_backends(action)
+        return {"error": f"{action} needs a backend; only list and history take none"}
     url = _one_url(backend)
     if url is None:
         return {"error": "backend not found, or its name maps to more than one URL"}
-    if action == "list":
-        held = tool_pins.pending(url)
-        return {"backend": backend, "held": held, "digest": tool_pins.pending_digest(held)}
+    if action in READ_ACTIONS:
+        return {"backend": backend, **_read(action, url)}
+    return _decide(url, backend, action, tool, hash, set_digest)
+
+
+def _decide(
+    url: str,
+    backend: str,
+    action: str,
+    tool: str | None,
+    definition_hash: str | None,
+    set_digest: str | None,
+) -> dict[str, Any]:
+    """``approve_all``, or ``approve`` or ``reject`` one: the actions that change a hold."""
     if action == "approve_all":
         approved, refused = tool_pins.decide_all(url, backend, set_digest=set_digest)
         if not refused:
@@ -70,10 +88,52 @@ async def manage_tool_pins(
         )
     if action not in ("approve", "reject") or not tool:
         return {
-            "error": "action is list, approve, reject or approve_all; "
+            "error": "action is list, history, approve, reject or approve_all; "
             "approve and reject need a tool"
         }
-    return _decide_one(url, backend, action, tool, hash)
+    return _decide_one(url, backend, action, tool, definition_hash)
+
+
+#: The actions that only read. Both may be asked of every backend at once.
+READ_ACTIONS = ("list", "history")
+
+
+def _read(action: str, url: str) -> dict[str, Any]:
+    """``list`` or ``history`` for one backend URL."""
+    if action == "history":
+        return {"pins": tool_pins.history(url)}
+    held = tool_pins.pending(url)
+    return {"held": held, "digest": tool_pins.pending_digest(held)}
+
+
+def _across_backends(action: str) -> dict[str, Any]:
+    """``list`` or ``history`` for every remote backend name, in one answer.
+
+    Each name's entry is what the same action returns for that backend alone,
+    so a ``digest`` read here is the one ``approve_all`` for that backend is
+    held to. A name that maps to more than one URL is different backends; it
+    is reported under ``ambiguous`` and not read, as the per-backend call
+    refuses it.
+    """
+    urls: dict[str, set[str]] = {}
+    for profile in (get_profiles() or {}).values():
+        for name, cfg in profile.backends.items():
+            if cfg.is_remote:
+                urls.setdefault(name, set()).add(cfg.url)
+    backends = {
+        name: _read(action, next(iter(found)))
+        for name, found in sorted(urls.items())
+        if len(found) == 1
+    }
+    answer: dict[str, Any] = {"backends": backends}
+    if action == "list":
+        answer["held_total"] = sum(
+            1 for entry in backends.values() for row in entry["held"] if not row["rejected"]
+        )
+    ambiguous = sorted(name for name, found in urls.items() if len(found) > 1)
+    if ambiguous:
+        answer["ambiguous"] = ambiguous
+    return answer
 
 
 def _one_url(backend: str) -> str | None:

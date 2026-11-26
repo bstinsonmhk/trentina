@@ -535,8 +535,8 @@ async def federation_trust_tool(
 
 @mcp.tool()
 async def tool_pins_tool(
-    action: Literal["list", "approve", "reject", "approve_all"],
-    backend: str,
+    action: Literal["list", "history", "approve", "reject", "approve_all"],
+    backend: str | None = None,
     tool: str | None = None,
     hash: str | None = None,
     set_digest: str | None = None,
@@ -551,7 +551,11 @@ async def tool_pins_tool(
         action: ``list`` what is held (with the fields that changed and whether
             a safety hint was loosened), ``approve`` one, ``reject`` one, or
             ``approve_all`` to release a whole listed set on one decision.
-        backend: Backend name, wherever it is configured.
+            ``history`` reads every definition recorded, whatever its state
+            (approved, pending, rejected), with when it was first and last
+            seen; it changes nothing.
+        backend: Backend name, wherever it is configured. Omit it with
+            ``list`` or ``history`` to read every remote backend in one call.
         tool: The held tool's name, for approve and reject.
         hash: Which held DEFINITION, from ``list``. Needed only where a tool
             holds more than one, which happens when a backend answers two

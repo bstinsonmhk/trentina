@@ -47,6 +47,18 @@ shows what is held, each entry's `hash`, the fields that changed against the
 most recently approved definition, and whether a safety hint loosened. `reject`
 keeps that definition withheld and quiet.
 
+Two reads need no backend. `list` with no `backend` answers for every remote
+backend at once: `backends` maps each name to the `held` and `digest` the
+per-backend call returns, and `held_total` counts what is waiting (rejections
+are standing decisions and are not counted). `history` reads every definition
+recorded, in any state: each entry has `tool`, `hash`, `state` (`approved`,
+`pending` or `rejected`), `first_seen` and `last_seen`, and never the
+definition body. With a `backend` it answers for that one, without for all. A
+name that maps to more than one URL is listed under `ambiguous` and not read,
+as the per-backend call refuses it. `approve`, `reject` and `approve_all`
+always need a backend. Both reads are operator only and change nothing; they
+are what a status page or a review of past decisions reads.
+
 `approve` and `reject` also take an optional `hash`, which names WHICH held
 definition. It is needed only where a tool has more than one — two profiles
 served different bytes. With exactly one it is implied, so the two-argument

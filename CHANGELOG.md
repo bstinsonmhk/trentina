@@ -10,6 +10,9 @@ under that name.
 
 ## [Unreleased]
 
+### Added
+- **`tool_pins` reads every backend at once, and reads its history.** An operator with several backends had to ask each by name to learn what was held, and could not see what had been approved or rejected at all: that was in `perimeter.db` and no tool read it. `list` with no `backend` now answers for every remote backend (`backends`, each with the `held` and `digest` the per-backend call returns, plus `held_total`). The new `history` action returns every recorded definition's `tool`, `hash`, `state`, `first_seen` and `last_seen`, for one backend or all, without the definition body. A name on more than one URL is reported under `ambiguous`, not read. Deciding still needs a backend, and both reads are operator only.
+
 ### Changed
 - **The shipped L2 model is the pipeline's image (a2019, #960).** `Containerfile`, `scripts/l2-builder/Containerfile` and `.oss-scanner/Containerfile` pin `trentina-l2-model@sha256:66caec2d`, the build 6.34.0's ci.yml made and signed from `scripts/l2-model/Containerfile`, in place of the hand-signed `02c8a8ff`. Its eight `/model/` files are byte-identical; only the signature's origin changes.
 - **The L2 pod trains on transformers 4.57.6 again, with the shipped recipe's warmup (a2015).** The shipped model (`02c8a8ff`) trained and exported on 4.57.6, as its training.json and config.json record; Dependabot moved `scripts/l2-pod-requirements.txt` to 5.x the day after (07444084, then 5.23.0) with no training round behind it, so every a1813 round trained on a version the model it was measured against never saw. The pin and `warmup_ratio=0.06` are back to what trained it; 5.x had no `warmup_ratio`, and the `warmup_steps=0.06` that stood in for it is zero warmup on 4.x.
